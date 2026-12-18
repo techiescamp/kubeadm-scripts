@@ -64,3 +64,10 @@ override.tf.json
 # Ignore CLI configuration files
 .terraformrc
 terraform.rc
+# kubeadm lab runtime files
+kubeadm-full-set/.vagrant/
+kubeadm-full-set/admin.conf
+kubeadm-full-set/join.sh
+kubeadm-full-set/manifests/
+kubeadm-full-set/lab-up.log
+kubeadm-full-set/last-run-timings.txt

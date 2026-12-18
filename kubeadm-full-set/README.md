@@ -2,6 +2,46 @@
 
 This project creates a fully automated local Kubernetes cluster with kubeadm. Run one command and Vagrant will create the control plane, initialize kubeadm, install CRI-O, install Calico, deploy metrics-server and a sample app, generate the join command, and join the worker nodes.
 
+## One-Click Lab
+
+```sh
+./lab.sh up      # refresh versions, build the 3-node cluster, verify it, print timings
+./lab.sh down    # delete the cluster (the scripts and the cached box stay)
+./lab.sh status  # VM state and nodes
+./lab.sh run -- kubectl get nodes   # build, run a command, then always delete
+```
+
+`./lab.sh up` first refreshes `versions.env` to the latest stable releases
+(set `LAB_PIN=1` to keep the pinned values). Timings of the last run are written to
+`last-run-timings.txt`.
+
+### Versions (versions.env)
+
+| Component | Version |
+| --- | --- |
+| Kubernetes (kubeadm, kubelet, kubectl) | v1.38.0 (`1.38.0-1.1`) |
+| CRI-O | v1.37.5 (1.38 stable repo not published yet) |
+| crictl | v1.38.0 |
+| Calico | v3.33.1 |
+| metrics-server | v0.9.1 |
+
+CRI-O follows the Kubernetes minor version. When the matching CRI-O stable repository
+is not published yet, `lab.sh` uses the newest published one.
+
+### Measured setup time
+
+Tested on 2026-12-18 on a MacBook (Apple Silicon, arm64, 32 GB RAM), VirtualBox 7.2.4, Vagrant 2.4.9:
+
+| Step | Time |
+| --- | --- |
+| Version check | 3 s |
+| 3 VMs + kubeadm init + Calico + join (`vagrant up`) | 9 min 00 s |
+| Wait for nodes, CoreDNS, Calico, metrics-server, `kubectl top` | 1 min 08 s |
+| **Total, one click (`./lab.sh up`)** | **10 min 11 s** |
+| Delete (`./lab.sh down`) | 7 s |
+
+The first run on a new Mac also downloads the Ubuntu 24.04 box (about 1 minute on a fast link). Later runs reuse the cached box.
+
 ## Topology
 
 | VM | Hostname | IP | Role | Memory | CPU |
@@ -33,11 +73,11 @@ That command performs the full setup:
 - Creates one control-plane VM and two worker VMs
 - Installs CRI-O, kubelet, kubeadm, kubectl, crictl, and jq on every VM
 - Runs `kubeadm init` on the control plane
-- Installs Calico CNI
+- Installs Calico CNI (node IPs taken from the kubelet `--node-ip`, so the NAT NIC is never used)
 - Writes `admin.conf` to this directory
 - Writes `join.sh` to this directory
 - Automatically joins `node01` and `node02`
-- Applies `../manifests/metrics-server.yaml`
+- Installs metrics-server from the official release manifest (with `--kubelet-insecure-tls` for lab kubelet certs)
 - Applies `../manifests/sample-app.yaml`
 
 ## Verify
@@ -101,9 +141,10 @@ vagrant up
 
 - `Vagrantfile`: VM definitions, networking, shared folders, and provisioning order
 - `scripts/common.sh`: packages and OS configuration used by every VM
+- `lab.sh`: one-click up / down / status / run wrapper with timings
+- `versions.env`: component versions, refreshed by `lab.sh`
 - `scripts/control-plane.sh`: kubeadm init, Calico, metrics-server, sample app, and join command generation
 - `scripts/node.sh`: waits for `join.sh` and joins each worker node
-- `../manifests/metrics-server.yaml`: metrics-server manifest
 - `../manifests/sample-app.yaml`: sample nginx NodePort app
 
 ## Troubleshooting

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-18 - kubeadm-full-set: Kubernetes v1.38 and one-click lab
+
+### Changes Made:
+- **Kubernetes Version**: v1.36 to v1.38.0 (`1.38.0-1.1`)
+- **Container Runtime**: CRI-O v1.37.5 (newest stable repo; CRI-O v1.38 stable is not published yet, `lab.sh` switches to it once it is)
+- **crictl**: v1.36.0 to v1.38.0
+- **Network Plugin**: Calico v3.32.0 to v3.33.1, node IP autodetection set to the kubelet InternalIP
+- **metrics-server**: v0.7.2 to v0.9.1, installed from the official release manifest
+- **New `lab.sh`**: one-click `up` / `down` / `status` / `run` with timings; versions in `versions.env`, refreshed to the latest stable releases on `up`
+- Node IP detection by address instead of the `eth1` name, so arm64 boxes (Apple Silicon) work
+- Tested on Apple Silicon: 3 nodes Ready in 10 min 11 s, deleted in 7 s
+
 ## 2026-04-30 - Update to Kubernetes v1.36
 
 ### Changes Made:

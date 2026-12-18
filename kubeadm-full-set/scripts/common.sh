@@ -5,11 +5,12 @@
 set -euxo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-# Kubernetes Variable Declaration
-KUBERNETES_VERSION="v1.36"
-CRIO_VERSION="v1.36"
-CRICTL_VERSION="v1.36.0"
-KUBERNETES_INSTALL_VERSION="1.36.0-1.1"
+# Versions come from versions.env (shared into the VM at /vagrant)
+VERSIONS_FILE="${VERSIONS_FILE:-/vagrant/versions.env}"
+# shellcheck source=/dev/null
+source "$VERSIONS_FILE"
+# Private network used by the lab VMs (see Vagrantfile)
+NODE_NETWORK_PREFIX="${NODE_NETWORK_PREFIX:-10.0.0.}"
 
 # Disable swap
 sudo swapoff -a
@@ -108,8 +109,13 @@ sudo apt-get update -y
 # Install jq, a command-line JSON processor
 sudo apt-get install -y jq
 
-# Retrieve the local IP address of the eth1 interface and set it for kubelet
-local_ip="$(ip --json addr show eth1 | jq -r '.[0].addr_info[] | select(.family == "inet") | .local')"
+# Find this VM's IP on the private lab network (the NIC name differs between
+# amd64 and arm64 boxes, so match by address, not by interface name)
+local_ip="$(ip -4 -o addr show | awk -v p="$NODE_NETWORK_PREFIX" '$4 ~ "^"p {split($4,a,"/"); print a[1]; exit}')"
+if [[ -z "$local_ip" ]]; then
+    echo "ERROR: no IP found on the ${NODE_NETWORK_PREFIX}0/24 lab network"
+    exit 1
+fi
 
 # Write the local IP address to the kubelet default configuration file
 cat <<EOF | sudo tee /etc/default/kubelet
